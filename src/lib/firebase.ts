@@ -16,8 +16,7 @@ import firebaseConfig from '../../firebase-applet-config.json';
 const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
 
 const firestoreDatabaseId =
-  (firebaseConfig as { firestoreDatabaseId?: string }).firestoreDatabaseId ||
-  'ai-studio-3e6bec94-06b9-4dd1-8aa5-e5eeb60bc73b';
+  (firebaseConfig as { firestoreDatabaseId?: string }).firestoreDatabaseId || '(default)';
 
 export const db = getFirestore(app, firestoreDatabaseId);
 export const auth = getAuth(app);

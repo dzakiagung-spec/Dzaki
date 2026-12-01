@@ -105,14 +105,39 @@ export async function ensureUserProfile(user: User): Promise<UserProfile> {
   const path = `users/${user.uid}`;
   try {
     const ref = doc(db, 'users', user.uid);
-    const snap = await getDoc(ref);
-    const isSuperAdminEmail =
+    const bootstrapRef = doc(db, 'system_config', 'bootstrap');
+    const [snap, bootSnap] = await Promise.all([
+      getDoc(ref),
+      getDoc(bootstrapRef).catch(() => null),
+    ]);
+
+    const isHardcodedSuperAdmin =
       user.email?.toLowerCase() === BOOTSTRAPPED_SUPER_ADMIN_EMAIL.toLowerCase() &&
       user.emailVerified;
 
+    let isClaimedOwner =
+      Boolean(bootSnap?.exists()) && bootSnap?.data()?.ownerUid === user.uid;
+
+    // On a brand-new empty Firestore database (fresh account migration), first verified user claims Super Admin automatically
+    if (!isHardcodedSuperAdmin && !isClaimedOwner && user.emailVerified && bootSnap && !bootSnap.exists()) {
+      try {
+        await setDoc(bootstrapRef, {
+          ownerUid: user.uid,
+          ownerEmail: (user.email || `${user.uid}@sipena.local`).slice(0, 200),
+          claimedAt: serverTimestamp(),
+        });
+        isClaimedOwner = true;
+      } catch {
+        // Expected on an already-initialized database (spmb_settings/active already exists)
+        isClaimedOwner = false;
+      }
+    }
+
+    const isSuperAdminAccount = isHardcodedSuperAdmin || isClaimedOwner;
+
     if (snap.exists()) {
       let existing = snap.data() as UserProfile;
-      if (isSuperAdminEmail && existing.role !== 'SUPER_ADMIN') {
+      if (isSuperAdminAccount && existing.role !== 'SUPER_ADMIN') {
         await updateDoc(ref, {
           role: 'SUPER_ADMIN',
           updatedAt: serverTimestamp(),
@@ -136,7 +161,7 @@ export async function ensureUserProfile(user: User): Promise<UserProfile> {
       uid: user.uid,
       email: (user.email || `${user.uid}@sipena.local`).slice(0, 200),
       displayName: (user.displayName || user.email?.split('@')[0] || 'Pengguna SIPENA').slice(0, 120),
-      role: isSuperAdminEmail ? 'SUPER_ADMIN' : 'SISWA',
+      role: isSuperAdminAccount ? 'SUPER_ADMIN' : 'SISWA',
       assignedClasses: [],
       linkedStudentIds: [],
       isActive: true,

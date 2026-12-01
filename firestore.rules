@@ -25,8 +25,18 @@ service cloud.firestore {
       return resource.data;
     }
 
+    function isClaimedBootstrapOwner() {
+      return isVerifiedUser()
+        && exists(/databases/$(database)/documents/system_config/bootstrap)
+        && get(/databases/$(database)/documents/system_config/bootstrap).data.ownerUid == request.auth.uid;
+    }
+
     function isBootstrappedSuperAdmin() {
-      return isVerifiedUser() && request.auth.token.email == 'dzaki.agung46@guru.smp.belajar.id';
+      return isVerifiedUser()
+        && (
+          request.auth.token.email == 'dzaki.agung46@guru.smp.belajar.id'
+          || isClaimedBootstrapOwner()
+        );
     }
 
     function hasUserProfile() {
@@ -415,9 +425,23 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
-    // 0. Connection test doc
+    // 0. Connection test doc & first-owner Super Admin bootstrap lock
     match /test/{docId} {
       allow get: if isSignedIn();
+    }
+
+    match /system_config/{docId} {
+      allow get: if isVerifiedUser() && docId == 'bootstrap';
+      allow create: if isVerifiedUser()
+        && docId == 'bootstrap'
+        && !exists(/databases/$(database)/documents/system_config/bootstrap)
+        && !exists(/databases/$(database)/documents/spmb_settings/active)
+        && incoming().keys().hasAll(['ownerUid', 'ownerEmail', 'claimedAt'])
+        && incoming().keys().hasOnly(['ownerUid', 'ownerEmail', 'claimedAt'])
+        && incoming().ownerUid is string && incoming().ownerUid == request.auth.uid
+        && incoming().ownerEmail is string && incoming().ownerEmail == request.auth.token.email
+        && incoming().claimedAt == request.time;
+      allow update, delete: if false;
     }
 
     // 1. Users & RBAC

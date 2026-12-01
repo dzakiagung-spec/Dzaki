@@ -260,6 +260,22 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
         </button>
       </div>
 
+      {canEditConfig && students.length <= 5 && (
+        <div className="rounded-xl bg-amber-50/95 border-2 border-amber-400 px-5 py-3.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 shadow-xs">
+          <div className="text-xs text-[#4a0e17]">
+            <strong className="text-[#7c1d24]">Pindahan dari Akun Lama?</strong> Database ini masih berisi data bawaan awal ({students.length} siswa). Jika Anda memiliki file cadangan <span className="font-mono font-semibold">.json</span> dari akun sebelumnya, klik tombol di samping untuk langsung memulihkannya.
+          </div>
+          <button
+            type="button"
+            onClick={() => onNavigate('workspace')}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold text-amber-50 bg-gradient-to-r from-[#065f46] to-[#047857] rounded-lg hover:brightness-110 whitespace-nowrap shrink-0"
+          >
+            Pulihkan Data (.json)
+            <ArrowRight className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
+
       {statusMsg && (
         <div className="p-3 rounded-lg bg-emerald-100 border border-emerald-400 text-xs font-medium text-emerald-950">
           {statusMsg}

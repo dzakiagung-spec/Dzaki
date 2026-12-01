@@ -450,9 +450,21 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["id", "schoolId", "schoolName", "regencyCity", "cabangDinas", "level", "pathway", "majorOrGroup", "academicYear", "lowestScore", "highestScore", "scoreUnit", "quota", "sourceUrl", "isVerifiedPortal", "visibility", "updatedAt"]
+    },
+    "SystemBootstrap": {
+      "title": "SystemBootstrap",
+      "description": "Kunci kepemilikan Super Admin pertama pada instalasi database baru",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "maxLength": 128 },
+        "ownerEmail": { "type": "string", "maxLength": 200 },
+        "claimedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "ownerEmail", "claimedAt"]
     }
   },
   "firestore": {
+    "/system_config/{docId}": { "schema": { "$ref": "#/entities/SystemBootstrap" }, "description": "Penetapan Super Admin pertama pada database baru" },
     "/users/{uid}": { "schema": { "$ref": "#/entities/UserProfile" }, "description": "Profil pengguna dan peran RBAC" },
     "/students/{studentId}": { "schema": { "$ref": "#/entities/Student" }, "description": "Data induk siswa 7A-9K" },
     "/academic_rapors/{recordId}": { "schema": { "$ref": "#/entities/AcademicRapor" }, "description": "Nilai rapor semester 1-5" },

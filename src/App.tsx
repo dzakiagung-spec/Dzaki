@@ -241,8 +241,9 @@ function SipenaShell() {
   const [consultationNotifs, setConsultationNotifs] = useState<ConsultationNotification[]>([]);
 
   const isBootstrappedSuperAdmin = Boolean(
-    currentUser?.email &&
-      currentUser.email.toLowerCase() === BOOTSTRAPPED_SUPER_ADMIN_EMAIL.toLowerCase()
+    currentUser?.role === 'SUPER_ADMIN' ||
+      (currentUser?.email &&
+        currentUser.email.toLowerCase() === BOOTSTRAPPED_SUPER_ADMIN_EMAIL.toLowerCase())
   );
 
   const activeRole: UserRole = viewAsRole || currentUser?.role || 'SISWA';
