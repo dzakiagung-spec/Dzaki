@@ -1,0 +1,6 @@
+{
+  "name": "SIPENA SMP",
+  "description": "Sistem Informasi Perencanaan Pendidikan dan Karier Siswa SMP berbasis aturan SPMB Jawa Barat 2026, tes minat Holland RIASEC, pemetaan domisili, dan integrasi Google Workspace.",
+  "requestFramePermissions": ["geolocation"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

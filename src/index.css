@@ -1,0 +1,86 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --font-display: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    --font-sans: 'DM Sans', system-ui, -apple-system, sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+    --sunda-maroon: #6b151b;
+    --sunda-maroon-deep: #4a0e17;
+    --sunda-gold: #d97706;
+    --sunda-gold-bright: #f59e0b;
+    --sunda-emerald: #065f46;
+    --sunda-indigo: #1e2952;
+  }
+
+  body {
+    font-family: var(--font-sans);
+    background: linear-gradient(135deg, #fef5e1 0%, #fffbeb 48%, #ecfdf5 100%);
+    background-attachment: fixed;
+    color: #2d160c;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  h1, h2, h3, h4, .font-display {
+    font-family: var(--font-display);
+  }
+
+  .font-mono, .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.sunda-ornament-bar {
+  height: 5px;
+  background: linear-gradient(
+    90deg,
+    #6b151b 0%,
+    #f59e0b 25%,
+    #047857 50%,
+    #1e3a8a 75%,
+    #6b151b 100%
+  );
+}
+
+.sunda-sidebar {
+  background: linear-gradient(180deg, #4a0e17 0%, #6b151b 45%, #2a1842 100%);
+  background-image:
+    radial-gradient(circle at 20% 15%, rgba(245, 158, 11, 0.14), transparent 45%),
+    radial-gradient(circle at 80% 85%, rgba(16, 185, 129, 0.14), transparent 45%),
+    linear-gradient(180deg, #4a0e17 0%, #6b151b 48%, #241744 100%);
+}
+
+.sunda-header {
+  background: linear-gradient(90deg, #5c111b 0%, #7c1d24 50%, #1e2952 100%);
+}
+
+.sunda-kawung-surface {
+  background-color: rgba(255, 253, 247, 0.94);
+  background-image: radial-gradient(rgba(217, 119, 6, 0.08) 1px, transparent 1px);
+  background-size: 18px 18px;
+}
+
+.sunda-kingdom-shell {
+  position: relative;
+  min-height: 100vh;
+}
+
+.leaflet-container {
+  font-family: var(--font-sans);
+  z-index: 1;
+}
+
+@media print {
+  aside, header, .no-print {
+    display: none !important;
+  }
+  main {
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+  body {
+    background: #ffffff !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+}

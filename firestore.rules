@@ -1,0 +1,787 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isBootstrappedSuperAdmin() {
+      return isVerifiedUser() && request.auth.token.email == 'dzaki.agung46@guru.smp.belajar.id';
+    }
+
+    function hasUserProfile() {
+      return isVerifiedUser() && exists(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+
+    function getUserRole() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role;
+    }
+
+    function isSuperAdmin() {
+      return isBootstrappedSuperAdmin() || (hasUserProfile() && getUserRole() == 'SUPER_ADMIN');
+    }
+
+    function isAdmin() {
+      return isSuperAdmin() || (hasUserProfile() && getUserRole() == 'ADMIN');
+    }
+
+    function isGuruBK() {
+      return isSuperAdmin() || (hasUserProfile() && getUserRole() == 'GURU_BK');
+    }
+
+    function isStaff() {
+      return isAdmin() || isGuruBK() || (hasUserProfile() && (getUserRole() == 'WALI_KELAS' || getUserRole() == 'GURU_WALI'));
+    }
+
+    function isAuthorizedUidList(listVal) {
+      return listVal is list && listVal.size() >= 1 && listVal.size() <= 20 && request.auth.uid in listVal;
+    }
+
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'role', 'assignedClasses', 'linkedStudentIds', 'isActive', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'role', 'assignedClasses', 'linkedStudentIds', 'whatsappNumber', 'isActive', 'createdAt', 'updatedAt'])
+        && data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 200
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
+        && data.role in ['SUPER_ADMIN', 'ADMIN', 'GURU_BK', 'WALI_KELAS', 'GURU_WALI', 'SISWA', 'ORANG_TUA']
+        && data.assignedClasses is list && data.assignedClasses.size() <= 35
+        && data.linkedStudentIds is list && data.linkedStudentIds.size() <= 20
+        && (!('whatsappNumber' in data) || (data.whatsappNumber is string && data.whatsappNumber.size() <= 24))
+        && data.isActive is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidStudent(data) {
+      return data.keys().hasAll(['id', 'nisn', 'name', 'grade', 'classSection', 'academicYear', 'birthDate', 'gender', 'regencyCity', 'district', 'schoolOrigin', 'ownerUid', 'authorizedUids', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'nisn', 'name', 'grade', 'classSection', 'academicYear', 'birthDate', 'gender', 'province', 'regencyCity', 'district', 'schoolOrigin', 'careerGoal', 'whatsappNumber', 'parentWhatsapp', 'ownerUid', 'parentUid', 'authorizedUids', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && data.nisn is string && data.nisn.size() >= 4 && data.nisn.size() <= 20
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 120
+        && data.grade is number && data.grade >= 7 && data.grade <= 9
+        && data.classSection is string && data.classSection.size() >= 2 && data.classSection.size() <= 6
+        && data.academicYear is string && data.academicYear.size() >= 4 && data.academicYear.size() <= 16
+        && data.birthDate is string && data.birthDate.size() >= 4 && data.birthDate.size() <= 20
+        && data.gender in ['L', 'P']
+        && (!('province' in data) || (data.province is string && data.province.size() >= 2 && data.province.size() <= 80))
+        && data.regencyCity is string && data.regencyCity.size() >= 2 && data.regencyCity.size() <= 100
+        && data.district is string && data.district.size() >= 2 && data.district.size() <= 100
+        && data.schoolOrigin is string && data.schoolOrigin.size() >= 2 && data.schoolOrigin.size() <= 120
+        && (!('careerGoal' in data) || (data.careerGoal is string && data.careerGoal.size() <= 200))
+        && (!('whatsappNumber' in data) || (data.whatsappNumber is string && data.whatsappNumber.size() <= 24))
+        && (!('parentWhatsapp' in data) || (data.parentWhatsapp is string && data.parentWhatsapp.size() <= 24))
+        && data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128
+        && (!('parentUid' in data) || (data.parentUid is string && data.parentUid.size() <= 128))
+        && data.authorizedUids is list && data.authorizedUids.size() >= 1 && data.authorizedUids.size() <= 20
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidStaffContact(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'role', 'assignedClasses', 'visibility', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'role', 'assignedClasses', 'whatsappNumber', 'visibility', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
+        && data.role in ['SUPER_ADMIN', 'ADMIN', 'GURU_BK', 'WALI_KELAS', 'GURU_WALI']
+        && data.assignedClasses is list && data.assignedClasses.size() <= 35
+        && (!('whatsappNumber' in data) || (data.whatsappNumber is string && data.whatsappNumber.size() <= 24))
+        && data.visibility == 'SCHOOL_PUBLIC'
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidRapor(data) {
+      return data.keys().hasAll(['id', 'studentId', 'semester', 'academicYear', 'subjects', 'totalScore', 'averageScore', 'ownerUid', 'authorizedUids', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'studentId', 'semester', 'academicYear', 'subjects', 'totalScore', 'averageScore', 'leadershipPredicate', 'ownerUid', 'authorizedUids', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && isValidId(data.studentId)
+        && data.semester is number && data.semester >= 1 && data.semester <= 5
+        && data.academicYear is string && data.academicYear.size() >= 4 && data.academicYear.size() <= 16
+        && data.subjects is map
+        && data.totalScore is number && data.totalScore >= 0 && data.totalScore <= 1000
+        && data.averageScore is number && data.averageScore >= 0 && data.averageScore <= 100
+        && (!('leadershipPredicate' in data) || data.leadershipPredicate in ['SANGAT_BAIK', 'BAIK', 'CUKUP', 'KURANG', 'TIDAK_ADA'])
+        && data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128
+        && data.authorizedUids is list && data.authorizedUids.size() >= 1 && data.authorizedUids.size() <= 16
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTka(data) {
+      return data.keys().hasAll(['studentId', 'hasTkaScore', 'bahasaIndonesia', 'matematika', 'additionalSubjects', 'averageTka', 'ownerUid', 'authorizedUids', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['studentId', 'hasTkaScore', 'bahasaIndonesia', 'matematika', 'additionalSubjects', 'averageTka', 'ownerUid', 'authorizedUids', 'createdAt', 'updatedAt'])
+        && isValidId(data.studentId)
+        && data.hasTkaScore is bool
+        && data.bahasaIndonesia is number && data.bahasaIndonesia >= 0 && data.bahasaIndonesia <= 100
+        && data.matematika is number && data.matematika >= 0 && data.matematika <= 100
+        && data.additionalSubjects is list && data.additionalSubjects.size() <= 6
+        && data.averageTka is number && data.averageTka >= 0 && data.averageTka <= 100
+        && data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128
+        && data.authorizedUids is list && data.authorizedUids.size() >= 1 && data.authorizedUids.size() <= 16
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAchievement(data) {
+      return data.keys().hasAll(['id', 'studentId', 'category', 'title', 'level', 'rank', 'certificateYear', 'isCuratedPuspresnas', 'score', 'ownerUid', 'authorizedUids', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'studentId', 'category', 'title', 'level', 'rank', 'certificateYear', 'isCuratedPuspresnas', 'score', 'driveFileUrl', 'ownerUid', 'authorizedUids', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && isValidId(data.studentId)
+        && data.category in ['AKADEMIK', 'NONAKADEMIK', 'KEPEMIMPINAN']
+        && data.title is string && data.title.size() >= 2 && data.title.size() <= 160
+        && data.level in ['INTERNASIONAL', 'ASEAN', 'NASIONAL', 'PROVINSI', 'KAB_KOTA', 'SEKOLAH']
+        && data.rank is string && data.rank.size() >= 1 && data.rank.size() <= 40
+        && data.certificateYear is number && data.certificateYear >= 2020 && data.certificateYear <= 2035
+        && data.isCuratedPuspresnas is bool
+        && data.score is number && data.score >= 0 && data.score <= 200
+        && (!('driveFileUrl' in data) || (data.driveFileUrl is string && data.driveFileUrl.size() <= 400))
+        && data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128
+        && data.authorizedUids is list && data.authorizedUids.size() >= 1 && data.authorizedUids.size() <= 16
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidRiasecAttempt(data) {
+      return data.keys().hasAll(['id', 'studentId', 'scores', 'topCode', 'ipaIpsBahasa', 'fourClusters', 'smkClusters', 'ownerUid', 'authorizedUids', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'studentId', 'scores', 'topCode', 'ipaIpsBahasa', 'fourClusters', 'smkClusters', 'ownerUid', 'authorizedUids', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && isValidId(data.studentId)
+        && data.scores is map
+        && data.topCode is string && data.topCode.size() >= 1 && data.topCode.size() <= 6
+        && data.ipaIpsBahasa is string && data.ipaIpsBahasa.size() >= 2 && data.ipaIpsBahasa.size() <= 40
+        && data.fourClusters is list && data.fourClusters.size() <= 4
+        && data.smkClusters is list && data.smkClusters.size() <= 6
+        && data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128
+        && data.authorizedUids is list && data.authorizedUids.size() >= 1 && data.authorizedUids.size() <= 16
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidLocation(data) {
+      return data.keys().hasAll(['studentId', 'latitude', 'longitude', 'addressText', 'district', 'regencyCity', 'kkDurationMonths', 'hasCompleteAddress', 'ownerUid', 'authorizedUids', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['studentId', 'latitude', 'longitude', 'addressText', 'district', 'regencyCity', 'province', 'kkDurationMonths', 'hasCompleteAddress', 'frontHousePhotoUrl', 'landmarkNote', 'detectedRayonCode', 'ownerUid', 'authorizedUids', 'createdAt', 'updatedAt'])
+        && isValidId(data.studentId)
+        && data.latitude is number && data.latitude >= -12 && data.latitude <= 8
+        && data.longitude is number && data.longitude >= 94 && data.longitude <= 142
+        && data.addressText is string && data.addressText.size() >= 3 && data.addressText.size() <= 300
+        && data.district is string && data.district.size() >= 2 && data.district.size() <= 100
+        && data.regencyCity is string && data.regencyCity.size() >= 2 && data.regencyCity.size() <= 100
+        && (!('province' in data) || (data.province is string && data.province.size() >= 2 && data.province.size() <= 80))
+        && data.kkDurationMonths is number && data.kkDurationMonths >= 0 && data.kkDurationMonths <= 300
+        && data.hasCompleteAddress is bool
+        && (!('frontHousePhotoUrl' in data) || (data.frontHousePhotoUrl is string && data.frontHousePhotoUrl.size() <= 400))
+        && (!('landmarkNote' in data) || (data.landmarkNote is string && data.landmarkNote.size() <= 200))
+        && (!('detectedRayonCode' in data) || (data.detectedRayonCode is string && data.detectedRayonCode.size() <= 40))
+        && data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128
+        && data.authorizedUids is list && data.authorizedUids.size() >= 1 && data.authorizedUids.size() <= 16
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSocialProfile(data) {
+      return data.keys().hasAll(['studentId', 'desilDtsen', 'pkhStatus', 'sembakoStatus', 'pbiJkStatus', 'kipPipStatus', 'mbkType', 'ownerUid', 'authorizedUids', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['studentId', 'desilDtsen', 'pkhStatus', 'sembakoStatus', 'pbiJkStatus', 'kipPipStatus', 'mbkType', 'cibiIqScore', 'cibiAssessmentMode', 'notes', 'ownerUid', 'authorizedUids', 'createdAt', 'updatedAt'])
+        && isValidId(data.studentId)
+        && data.desilDtsen is number && data.desilDtsen >= 0 && data.desilDtsen <= 10
+        && data.pkhStatus is bool
+        && data.sembakoStatus is bool
+        && data.pbiJkStatus is bool
+        && data.kipPipStatus is bool
+        && data.mbkType in ['NONE', 'DISABILITAS', 'CIBI']
+        && (!('cibiIqScore' in data) || (data.cibiIqScore is number && data.cibiIqScore >= 0 && data.cibiIqScore <= 200))
+        && (!('cibiAssessmentMode' in data) || data.cibiAssessmentMode in ['NONE', 'OFFLINE_PSYCHOLOGIST', 'ONLINE'])
+        && (!('notes' in data) || (data.notes is string && data.notes.size() <= 300))
+        && data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128
+        && data.authorizedUids is list && data.authorizedUids.size() >= 1 && data.authorizedUids.size() <= 16
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCatalogSchool(data) {
+      return data.keys().hasAll(['id', 'name', 'level', 'status', 'isMaung', 'cabangDinas', 'regencyCity', 'rayonCodes', 'latitude', 'longitude', 'majors', 'visibility', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'npsn', 'name', 'level', 'status', 'isMaung', 'province', 'cabangDinas', 'regencyCity', 'district', 'rayonCodes', 'latitude', 'longitude', 'majors', 'isVerifiedOfficial', 'visibility', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && (!('npsn' in data) || (data.npsn is string && data.npsn.size() <= 20))
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 160
+        && data.level in ['SMA', 'SMK', 'MA', 'PESANTREN']
+        && data.status in ['NEGERI', 'SWASTA']
+        && data.isMaung is bool
+        && (!('province' in data) || (data.province is string && data.province.size() >= 2 && data.province.size() <= 80))
+        && data.cabangDinas is string && data.cabangDinas.size() >= 1 && data.cabangDinas.size() <= 40
+        && data.regencyCity is string && data.regencyCity.size() >= 2 && data.regencyCity.size() <= 100
+        && (!('district' in data) || (data.district is string && data.district.size() <= 100))
+        && data.rayonCodes is list && data.rayonCodes.size() <= 12
+        && data.latitude is number && data.longitude is number
+        && data.majors is list && data.majors.size() <= 25
+        && (!('isVerifiedOfficial' in data) || data.isVerifiedOfficial is bool)
+        && data.visibility == 'SCHOOL_PUBLIC'
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidRecommendation(data) {
+      return data.keys().hasAll(['studentId', 'academicYear', 'targetChoices', 'realistisChoices', 'alternatifChoices', 'ownerUid', 'authorizedUids', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['studentId', 'academicYear', 'targetChoices', 'realistisChoices', 'alternatifChoices', 'geminiSummary', 'ownerUid', 'authorizedUids', 'createdAt', 'updatedAt'])
+        && isValidId(data.studentId)
+        && data.academicYear is string && data.academicYear.size() >= 4 && data.academicYear.size() <= 16
+        && data.targetChoices is list && data.targetChoices.size() <= 10
+        && data.realistisChoices is list && data.realistisChoices.size() <= 10
+        && data.alternatifChoices is list && data.alternatifChoices.size() <= 10
+        && (!('geminiSummary' in data) || (data.geminiSummary is string && data.geminiSummary.size() <= 4000))
+        && data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128
+        && data.authorizedUids is list && data.authorizedUids.size() >= 1 && data.authorizedUids.size() <= 16
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function getCaseChannel(data) {
+      return ('channel' in data) ? data.channel : 'GURU_BK';
+    }
+
+    function isChannelStaffForCase(caseData) {
+      return isSuperAdmin()
+        || (getCaseChannel(caseData) == 'GURU_BK' && isGuruBK())
+        || (getCaseChannel(caseData) == 'WALI_KELAS' && hasUserProfile() && getUserRole() == 'WALI_KELAS')
+        || (getCaseChannel(caseData) == 'GURU_WALI' && hasUserProfile() && getUserRole() == 'GURU_WALI');
+    }
+
+    function isValidCounselingCase(data) {
+      return data.keys().hasAll(['id', 'studentId', 'studentName', 'classSection', 'topic', 'urgency', 'status', 'parentVisible', 'studentUid', 'authorizedUids', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'studentId', 'studentName', 'classSection', 'channel', 'topic', 'urgency', 'status', 'parentVisible', 'studentUid', 'bkUid', 'authorizedUids', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && isValidId(data.studentId)
+        && data.studentName is string && data.studentName.size() >= 2 && data.studentName.size() <= 120
+        && data.classSection is string && data.classSection.size() >= 2 && data.classSection.size() <= 10
+        && (!('channel' in data) || data.channel in ['GURU_BK', 'WALI_KELAS', 'GURU_WALI'])
+        && data.topic is string && data.topic.size() >= 2 && data.topic.size() <= 180
+        && data.urgency in ['NORMAL', 'URGENT', 'DARURAT']
+        && data.status in ['OPEN', 'IN_PROGRESS', 'RESOLVED']
+        && data.parentVisible is bool
+        && data.studentUid is string && data.studentUid.size() >= 1 && data.studentUid.size() <= 128
+        && (!('bkUid' in data) || (data.bkUid is string && data.bkUid.size() <= 128))
+        && data.authorizedUids is list && data.authorizedUids.size() >= 1 && data.authorizedUids.size() <= 20
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCounselingMessage(data) {
+      return data.keys().hasAll(['id', 'caseId', 'senderUid', 'senderRole', 'senderName', 'body', 'authorizedUids', 'createdAt'])
+        && data.keys().hasOnly(['id', 'caseId', 'senderUid', 'senderRole', 'senderName', 'body', 'authorizedUids', 'createdAt'])
+        && isValidId(data.id)
+        && isValidId(data.caseId)
+        && data.senderUid == request.auth.uid
+        && data.senderRole is string && data.senderRole.size() >= 2 && data.senderRole.size() <= 30
+        && data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 120
+        && data.body is string && data.body.size() >= 1 && data.body.size() <= 2000
+        && data.authorizedUids is list && data.authorizedUids.size() >= 1 && data.authorizedUids.size() <= 20
+        && data.createdAt is timestamp;
+    }
+
+    function isValidConsultationNotification(data) {
+      return data.keys().hasAll(['id', 'caseId', 'channel', 'studentId', 'studentName', 'classSection', 'urgency', 'targetRoles', 'recipientUids', 'acknowledgedByUids', 'studentUid', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'caseId', 'channel', 'studentId', 'studentName', 'classSection', 'urgency', 'targetRoles', 'recipientUids', 'acknowledgedByUids', 'studentUid', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && isValidId(data.caseId)
+        && data.channel in ['GURU_BK', 'WALI_KELAS', 'GURU_WALI']
+        && isValidId(data.studentId)
+        && data.studentName is string && data.studentName.size() >= 2 && data.studentName.size() <= 120
+        && data.classSection is string && data.classSection.size() >= 2 && data.classSection.size() <= 10
+        && data.urgency in ['NORMAL', 'URGENT', 'DARURAT']
+        && data.targetRoles is list && data.targetRoles.size() >= 1 && data.targetRoles.size() <= 6
+        && data.recipientUids is list && data.recipientUids.size() >= 1 && data.recipientUids.size() <= 30
+        && data.acknowledgedByUids is list && data.acknowledgedByUids.size() <= 30
+        && data.studentUid is string && data.studentUid.size() >= 1 && data.studentUid.size() <= 128
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPlannedChoiceItem(item, parentData) {
+      return item is map
+        && item.keys().hasAll(['schoolId', 'schoolName', 'level', 'province'])
+        && item.keys().hasOnly(['schoolId', 'schoolName', 'level', 'province', 'major'])
+        && isValidId(item.schoolId)
+        && item.schoolName is string && item.schoolName.size() >= 2 && item.schoolName.size() <= 160
+        && item.level in ['SMA', 'SMK', 'MA', 'PESANTREN']
+        && item.province is string && item.province.size() >= 2 && item.province.size() <= 80
+        && (!('plannedLevel' in parentData) || item.level == parentData.plannedLevel)
+        && (!('studentProvince' in parentData) || item.province == parentData.studentProvince)
+        && (!('major' in item) || (item.major is string && item.major.size() <= 160))
+        && (item.level != 'SMK' || ('major' in item && item.major is string && item.major.size() >= 2));
+    }
+
+    function isValidParentApproval(data) {
+      return data.keys().hasAll(['id', 'studentId', 'parentUid', 'parentName', 'selectedSchools', 'status', 'authorizedUids', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'studentId', 'parentUid', 'parentName', 'plannedLevel', 'studentProvince', 'schoolChoices', 'selectedSchools', 'intendedUniversity', 'intendedMajor', 'status', 'parentNotes', 'authorizedUids', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && isValidId(data.studentId)
+        && data.parentUid is string && data.parentUid.size() >= 1 && data.parentUid.size() <= 128
+        && data.parentName is string && data.parentName.size() >= 2 && data.parentName.size() <= 120
+        && (!('plannedLevel' in data) || data.plannedLevel in ['SMA', 'SMK', 'MA', 'PESANTREN'])
+        && (!('studentProvince' in data) || (data.studentProvince is string && data.studentProvince.size() >= 2 && data.studentProvince.size() <= 80))
+        && (!('schoolChoices' in data) || (
+          data.schoolChoices is list
+          && data.schoolChoices.size() <= 3
+          && (data.schoolChoices.size() < 1 || isValidPlannedChoiceItem(data.schoolChoices[0], data))
+          && (data.schoolChoices.size() < 2 || isValidPlannedChoiceItem(data.schoolChoices[1], data))
+          && (data.schoolChoices.size() < 3 || isValidPlannedChoiceItem(data.schoolChoices[2], data))
+        ))
+        && data.selectedSchools is list && data.selectedSchools.size() <= 3
+        && (!('intendedUniversity' in data) || (data.intendedUniversity is string && data.intendedUniversity.size() <= 140))
+        && (!('intendedMajor' in data) || (data.intendedMajor is string && data.intendedMajor.size() <= 140))
+        && data.status in ['PENDING', 'APPROVED', 'REVISION_NEEDED']
+        && (!('parentNotes' in data) || (data.parentNotes is string && data.parentNotes.size() <= 500))
+        && data.authorizedUids is list && data.authorizedUids.size() >= 1 && data.authorizedUids.size() <= 12
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSpmbSettings(data) {
+      return data.keys().hasAll(['id', 'academicYear', 'referenceDocument', 'maungReference', 'timelineTitle', 'timelineSourceLabel', 'visibility', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'academicYear', 'referenceDocument', 'maungReference', 'timelineTitle', 'timelineSourceLabel', 'visibility', 'updatedAt'])
+        && isValidId(data.id)
+        && data.academicYear is string && data.academicYear.size() >= 4 && data.academicYear.size() <= 32
+        && data.referenceDocument is string && data.referenceDocument.size() >= 2 && data.referenceDocument.size() <= 240
+        && data.maungReference is string && data.maungReference.size() <= 240
+        && data.timelineTitle is string && data.timelineTitle.size() >= 2 && data.timelineTitle.size() <= 160
+        && data.timelineSourceLabel is string && data.timelineSourceLabel.size() <= 120
+        && data.visibility == 'SCHOOL_PUBLIC'
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSpmbSchedule(data) {
+      return data.keys().hasAll(['id', 'order', 'stage', 'dates', 'track', 'visibility', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'order', 'stage', 'dates', 'track', 'visibility', 'updatedAt'])
+        && isValidId(data.id)
+        && data.order is number && data.order >= 0 && data.order <= 500
+        && data.stage is string && data.stage.size() >= 2 && data.stage.size() <= 160
+        && data.dates is string && data.dates.size() >= 2 && data.dates.size() <= 120
+        && data.track is string && data.track.size() >= 1 && data.track.size() <= 80
+        && data.visibility == 'SCHOOL_PUBLIC'
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidRiasecQuestion(data) {
+      return data.keys().hasAll(['id', 'order', 'dimension', 'statement', 'sourceRef', 'isActive', 'visibility', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'order', 'dimension', 'statement', 'sourceRef', 'isActive', 'visibility', 'updatedAt'])
+        && isValidId(data.id) && data.id.size() <= 64
+        && data.order is number && data.order >= 1 && data.order <= 200
+        && data.dimension in ['R', 'I', 'A', 'S', 'E', 'C']
+        && data.statement is string && data.statement.size() >= 3 && data.statement.size() <= 300
+        && data.sourceRef is string && data.sourceRef.size() >= 2 && data.sourceRef.size() <= 120
+        && data.isActive is bool
+        && data.visibility == 'SCHOOL_PUBLIC'
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSpmbScoreRange(data) {
+      return data.keys().hasAll(['id', 'schoolId', 'schoolName', 'regencyCity', 'cabangDinas', 'level', 'pathway', 'majorOrGroup', 'academicYear', 'lowestScore', 'highestScore', 'scoreUnit', 'quota', 'sourceUrl', 'isVerifiedPortal', 'visibility', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'schoolId', 'schoolName', 'regencyCity', 'cabangDinas', 'level', 'pathway', 'majorOrGroup', 'academicYear', 'lowestScore', 'highestScore', 'scoreUnit', 'quota', 'sourceUrl', 'isVerifiedPortal', 'notes', 'visibility', 'updatedAt'])
+        && isValidId(data.id)
+        && isValidId(data.schoolId)
+        && data.schoolName is string && data.schoolName.size() >= 2 && data.schoolName.size() <= 160
+        && data.regencyCity is string && data.regencyCity.size() >= 2 && data.regencyCity.size() <= 100
+        && data.cabangDinas is string && data.cabangDinas.size() >= 1 && data.cabangDinas.size() <= 40
+        && data.level in ['SMA', 'SMK', 'MA', 'PESANTREN']
+        && data.pathway is string && data.pathway.size() >= 2 && data.pathway.size() <= 120
+        && data.majorOrGroup is string && data.majorOrGroup.size() >= 1 && data.majorOrGroup.size() <= 140
+        && data.academicYear is string && data.academicYear.size() >= 4 && data.academicYear.size() <= 16
+        && data.lowestScore is number && data.lowestScore >= 0 && data.lowestScore <= 10000
+        && data.highestScore is number && data.highestScore >= data.lowestScore && data.highestScore <= 10000
+        && data.scoreUnit in ['SKOR_AKHIR', 'RERATA_NILAI', 'JARAK_METER']
+        && data.quota is number && data.quota >= 0 && data.quota <= 5000
+        && data.sourceUrl is string && data.sourceUrl.size() >= 4 && data.sourceUrl.size() <= 240
+        && data.isVerifiedPortal is bool
+        && (!('notes' in data) || (data.notes is string && data.notes.size() <= 300))
+        && data.visibility == 'SCHOOL_PUBLIC'
+        && data.updatedAt is timestamp;
+    }
+
+    // 0. Connection test doc
+    match /test/{docId} {
+      allow get: if isSignedIn();
+    }
+
+    // 1. Users & RBAC
+    match /users/{uid} {
+      allow get: if isVerifiedUser() && (request.auth.uid == uid || isAdmin() || isGuruBK());
+      allow list: if isBootstrappedSuperAdmin() || (isVerifiedUser() && resource.data.uid == request.auth.uid);
+      allow create: if isVerifiedUser()
+        && isValidId(uid)
+        && request.auth.uid == uid
+        && isValidUserProfile(incoming())
+        && incoming().uid == uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          isBootstrappedSuperAdmin() ||
+          (incoming().role == 'SISWA' && incoming().assignedClasses.size() == 0 && incoming().linkedStudentIds.size() == 0 && incoming().isActive == true)
+        );
+      allow update: if isVerifiedUser()
+        && isValidId(uid)
+        && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isSuperAdmin() ||
+          (request.auth.uid == uid && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'whatsappNumber', 'updatedAt']))
+        );
+      allow delete: if isSuperAdmin() && isValidId(uid) && uid != request.auth.uid;
+    }
+
+    // 2. Students
+    match /students/{studentId} {
+      allow get: if isVerifiedUser() && isValidId(studentId) && (isStaff() || isAuthorizedUidList(existing().authorizedUids));
+      allow list: if isBootstrappedSuperAdmin() || (isVerifiedUser() && isAuthorizedUidList(existing().authorizedUids));
+      allow create: if isVerifiedUser() && isValidId(studentId) && isValidStudent(incoming())
+        && incoming().createdAt == request.time && incoming().updatedAt == request.time
+        && (isStaff() || (incoming().ownerUid == request.auth.uid && request.auth.uid in incoming().authorizedUids));
+      allow update: if isVerifiedUser() && isValidId(studentId) && isValidStudent(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (isStaff() && incoming().ownerUid == existing().ownerUid) ||
+          (existing().ownerUid == request.auth.uid && incoming().ownerUid == existing().ownerUid && incoming().diff(existing()).affectedKeys().hasOnly(['careerGoal', 'province', 'whatsappNumber', 'parentWhatsapp', 'updatedAt']))
+        );
+      allow delete: if isAdmin() && isValidId(studentId);
+    }
+
+    // 3. Academic Rapors
+    match /academic_rapors/{recordId} {
+      allow get: if isVerifiedUser() && isValidId(recordId) && (isStaff() || isAuthorizedUidList(existing().authorizedUids));
+      allow list: if isBootstrappedSuperAdmin() || (isVerifiedUser() && isAuthorizedUidList(existing().authorizedUids));
+      allow create: if isVerifiedUser() && isValidId(recordId) && isValidRapor(incoming())
+        && incoming().createdAt == request.time && incoming().updatedAt == request.time
+        && (isStaff() || (incoming().ownerUid == request.auth.uid && request.auth.uid in incoming().authorizedUids));
+      allow update: if isVerifiedUser() && isValidId(recordId) && isValidRapor(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().updatedAt == request.time
+        && (
+          isStaff() ||
+          (existing().ownerUid == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['subjects', 'totalScore', 'averageScore', 'leadershipPredicate', 'updatedAt']))
+        );
+      allow delete: if isAdmin() && isValidId(recordId);
+    }
+
+    // 4. Academic TKA
+    match /academic_tkas/{studentId} {
+      allow get: if isVerifiedUser() && isValidId(studentId) && (isStaff() || isAuthorizedUidList(existing().authorizedUids));
+      allow list: if isBootstrappedSuperAdmin() || (isVerifiedUser() && isAuthorizedUidList(existing().authorizedUids));
+      allow create: if isVerifiedUser() && isValidId(studentId) && isValidTka(incoming())
+        && incoming().createdAt == request.time && incoming().updatedAt == request.time
+        && (isStaff() || (incoming().ownerUid == request.auth.uid && request.auth.uid in incoming().authorizedUids));
+      allow update: if isVerifiedUser() && isValidId(studentId) && isValidTka(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().updatedAt == request.time
+        && (
+          isStaff() ||
+          (existing().ownerUid == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['hasTkaScore', 'bahasaIndonesia', 'matematika', 'additionalSubjects', 'averageTka', 'updatedAt']))
+        );
+      allow delete: if isAdmin() && isValidId(studentId);
+    }
+
+    // 5. Achievements
+    match /achievements/{achievementId} {
+      allow get: if isVerifiedUser() && isValidId(achievementId) && (isStaff() || isAuthorizedUidList(existing().authorizedUids));
+      allow list: if isBootstrappedSuperAdmin() || (isVerifiedUser() && isAuthorizedUidList(existing().authorizedUids));
+      allow create: if isVerifiedUser() && isValidId(achievementId) && isValidAchievement(incoming())
+        && incoming().createdAt == request.time && incoming().updatedAt == request.time
+        && (isStaff() || (incoming().ownerUid == request.auth.uid && request.auth.uid in incoming().authorizedUids));
+      allow update: if isVerifiedUser() && isValidId(achievementId) && isValidAchievement(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().updatedAt == request.time
+        && (
+          isStaff() ||
+          (existing().ownerUid == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'level', 'rank', 'certificateYear', 'driveFileUrl', 'updatedAt']))
+        );
+      allow delete: if isStaff() && isValidId(achievementId);
+    }
+
+    // 6. RIASEC Attempts
+    match /riasec_attempts/{attemptId} {
+      allow get: if isVerifiedUser() && isValidId(attemptId) && (isStaff() || isAuthorizedUidList(existing().authorizedUids));
+      allow list: if isBootstrappedSuperAdmin() || (isVerifiedUser() && isAuthorizedUidList(existing().authorizedUids));
+      allow create: if isVerifiedUser() && isValidId(attemptId) && isValidRiasecAttempt(incoming())
+        && incoming().createdAt == request.time && incoming().updatedAt == request.time
+        && (isStaff() || (incoming().ownerUid == request.auth.uid && request.auth.uid in incoming().authorizedUids));
+      allow update: if isVerifiedUser() && isValidId(attemptId) && isValidRiasecAttempt(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().updatedAt == request.time
+        && isStaff();
+      allow delete: if isAdmin() && isValidId(attemptId);
+    }
+
+    // 7. Locations (PII Isolated)
+    match /locations/{studentId} {
+      allow get: if isVerifiedUser() && isValidId(studentId) && (isAdmin() || isGuruBK() || isAuthorizedUidList(existing().authorizedUids));
+      allow list: if isBootstrappedSuperAdmin() || (isVerifiedUser() && isAuthorizedUidList(existing().authorizedUids));
+      allow create: if isVerifiedUser() && isValidId(studentId) && isValidLocation(incoming())
+        && incoming().createdAt == request.time && incoming().updatedAt == request.time
+        && (isAdmin() || isGuruBK() || (incoming().ownerUid == request.auth.uid && request.auth.uid in incoming().authorizedUids));
+      allow update: if isVerifiedUser() && isValidId(studentId) && isValidLocation(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() || isGuruBK() ||
+          (existing().ownerUid == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['latitude', 'longitude', 'addressText', 'district', 'regencyCity', 'province', 'kkDurationMonths', 'hasCompleteAddress', 'frontHousePhotoUrl', 'landmarkNote', 'detectedRayonCode', 'updatedAt']))
+        );
+      allow delete: if isAdmin() && isValidId(studentId);
+    }
+
+    // 8. Social Profiles / Desil (UU PDP Sensitive)
+    match /social_profiles/{studentId} {
+      allow get: if isVerifiedUser() && isValidId(studentId) && (isAdmin() || isGuruBK() || isAuthorizedUidList(existing().authorizedUids));
+      allow list: if isBootstrappedSuperAdmin() || (isVerifiedUser() && isAuthorizedUidList(existing().authorizedUids));
+      allow create: if isVerifiedUser() && isValidId(studentId) && isValidSocialProfile(incoming())
+        && incoming().createdAt == request.time && incoming().updatedAt == request.time
+        && (isAdmin() || isGuruBK() || (incoming().ownerUid == request.auth.uid && request.auth.uid in incoming().authorizedUids));
+      allow update: if isVerifiedUser() && isValidId(studentId) && isValidSocialProfile(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() || isGuruBK() ||
+          (existing().ownerUid == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['desilDtsen', 'pkhStatus', 'sembakoStatus', 'pbiJkStatus', 'kipPipStatus', 'mbkType', 'cibiIqScore', 'cibiAssessmentMode', 'notes', 'updatedAt']))
+        );
+      allow delete: if isAdmin() && isValidId(studentId);
+    }
+
+    // 9. Recommendations
+    match /recommendations/{studentId} {
+      allow get: if isVerifiedUser() && isValidId(studentId) && (isStaff() || isAuthorizedUidList(existing().authorizedUids));
+      allow list: if isBootstrappedSuperAdmin() || (isVerifiedUser() && isAuthorizedUidList(existing().authorizedUids));
+      allow create: if isVerifiedUser() && isValidId(studentId) && isValidRecommendation(incoming())
+        && incoming().createdAt == request.time && incoming().updatedAt == request.time
+        && (isStaff() || (incoming().ownerUid == request.auth.uid && request.auth.uid in incoming().authorizedUids));
+      allow update: if isVerifiedUser() && isValidId(studentId) && isValidRecommendation(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().updatedAt == request.time
+        && (
+          isStaff() ||
+          (existing().ownerUid == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['targetChoices', 'realistisChoices', 'alternatifChoices', 'geminiSummary', 'updatedAt']))
+        );
+      allow delete: if isAdmin() && isValidId(studentId);
+    }
+
+    // 10. Public School & Rule Catalogs
+    match /schools/{schoolId} {
+      allow get: if isVerifiedUser() && isValidId(schoolId) && existing().visibility == 'SCHOOL_PUBLIC';
+      allow list: if isVerifiedUser() && existing().visibility == 'SCHOOL_PUBLIC';
+      allow create: if isAdmin() && isValidId(schoolId) && isValidCatalogSchool(incoming())
+        && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(schoolId) && isValidCatalogSchool(incoming())
+        && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(schoolId);
+    }
+
+    match /riasec_questions/{questionId} {
+      allow get: if isVerifiedUser() && isValidId(questionId) && existing().visibility == 'SCHOOL_PUBLIC';
+      allow list: if isVerifiedUser() && existing().visibility == 'SCHOOL_PUBLIC';
+      allow create, update: if (isAdmin() || isGuruBK()) && isValidId(questionId)
+        && isValidRiasecQuestion(incoming())
+        && incoming().id == questionId
+        && incoming().updatedAt == request.time;
+      allow delete: if (isAdmin() || isGuruBK()) && isValidId(questionId);
+    }
+
+    match /admission_rules/{ruleId} {
+      allow get: if isVerifiedUser() && isValidId(ruleId) && existing().visibility == 'SCHOOL_PUBLIC';
+      allow list: if isVerifiedUser() && existing().visibility == 'SCHOOL_PUBLIC';
+      allow create, update: if isAdmin() && isValidId(ruleId)
+        && incoming().keys().hasAll(['id', 'academicYear', 'province', 'trackCode', 'title', 'sourceDocument', 'quotas', 'pathwayWeights', 'minRaporAvg', 'isActive', 'visibility', 'updatedAt'])
+        && incoming().keys().hasOnly(['id', 'academicYear', 'province', 'trackCode', 'title', 'sourceDocument', 'quotas', 'pathwayWeights', 'minRaporAvg', 'isActive', 'visibility', 'updatedAt'])
+        && incoming().visibility == 'SCHOOL_PUBLIC'
+        && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(ruleId);
+    }
+
+    match /smk_weights/{programId} {
+      allow get: if isVerifiedUser() && isValidId(programId) && existing().visibility == 'SCHOOL_PUBLIC';
+      allow list: if isVerifiedUser() && existing().visibility == 'SCHOOL_PUBLIC';
+      allow create, update: if isAdmin() && isValidId(programId)
+        && incoming().keys().hasAll(['id', 'indexNo', 'bidangKeahlian', 'programKeahlian', 'weights', 'isRombelCapped', 'isOfficialFromDeck', 'visibility', 'updatedAt'])
+        && incoming().keys().hasOnly(['id', 'indexNo', 'bidangKeahlian', 'programKeahlian', 'weights', 'isRombelCapped', 'isOfficialFromDeck', 'visibility', 'updatedAt'])
+        && incoming().visibility == 'SCHOOL_PUBLIC'
+        && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(programId);
+    }
+
+    match /piagam_scoring/{itemId} {
+      allow get: if isVerifiedUser() && isValidId(itemId) && existing().visibility == 'SCHOOL_PUBLIC';
+      allow list: if isVerifiedUser() && existing().visibility == 'SCHOOL_PUBLIC';
+      allow create, update: if isAdmin() && isValidId(itemId)
+        && incoming().keys().hasAll(['id', 'category', 'level', 'rank', 'points', 'visibility', 'updatedAt'])
+        && incoming().keys().hasOnly(['id', 'category', 'level', 'rank', 'points', 'visibility', 'updatedAt'])
+        && incoming().visibility == 'SCHOOL_PUBLIC'
+        && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(itemId);
+    }
+
+    match /spmb_settings/{settingId} {
+      allow get: if isVerifiedUser() && isValidId(settingId) && existing().visibility == 'SCHOOL_PUBLIC';
+      allow list: if isVerifiedUser() && existing().visibility == 'SCHOOL_PUBLIC';
+      allow create, update: if isAdmin() && isValidId(settingId)
+        && isValidSpmbSettings(incoming())
+        && incoming().id == settingId
+        && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(settingId);
+    }
+
+    match /spmb_schedules/{scheduleId} {
+      allow get: if isVerifiedUser() && isValidId(scheduleId) && existing().visibility == 'SCHOOL_PUBLIC';
+      allow list: if isVerifiedUser() && existing().visibility == 'SCHOOL_PUBLIC';
+      allow create, update: if isAdmin() && isValidId(scheduleId)
+        && isValidSpmbSchedule(incoming())
+        && incoming().id == scheduleId
+        && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(scheduleId);
+    }
+
+    match /spmb_score_ranges/{rangeId} {
+      allow get: if isVerifiedUser() && isValidId(rangeId) && existing().visibility == 'SCHOOL_PUBLIC';
+      allow list: if isVerifiedUser() && existing().visibility == 'SCHOOL_PUBLIC';
+      allow create, update: if (isAdmin() || isGuruBK()) && isValidId(rangeId)
+        && isValidSpmbScoreRange(incoming())
+        && incoming().id == rangeId
+        && incoming().updatedAt == request.time;
+      allow delete: if (isAdmin() || isGuruBK()) && isValidId(rangeId);
+    }
+
+    // 11. Multi-Channel Counseling Cases (BK Privat, Wali Kelas, Guru Wali) with Strict Channel Privacy
+    match /counseling_cases/{caseId} {
+      allow get: if isVerifiedUser() && isValidId(caseId) && (isChannelStaffForCase(existing()) || isAuthorizedUidList(existing().authorizedUids));
+      allow list: if isBootstrappedSuperAdmin() || (isVerifiedUser() && isAuthorizedUidList(existing().authorizedUids));
+      allow create: if isVerifiedUser() && isValidId(caseId) && isValidCounselingCase(incoming())
+        && incoming().createdAt == request.time && incoming().updatedAt == request.time
+        && (isChannelStaffForCase(incoming()) || (incoming().studentUid == request.auth.uid && request.auth.uid in incoming().authorizedUids));
+      allow update: if isVerifiedUser() && isValidId(caseId) && isValidCounselingCase(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().studentUid == existing().studentUid
+        && getCaseChannel(incoming()) == getCaseChannel(existing())
+        && incoming().updatedAt == request.time
+        && (
+          isChannelStaffForCase(existing()) ||
+          (existing().studentUid == request.auth.uid && existing().status != 'RESOLVED' && incoming().diff(existing()).affectedKeys().hasOnly(['urgency', 'updatedAt']))
+        );
+      allow delete: if isSuperAdmin() && isValidId(caseId);
+
+      match /messages/{messageId} {
+        allow get: if isVerifiedUser() && isValidId(caseId) && isValidId(messageId)
+          && (
+            isChannelStaffForCase(get(/databases/$(database)/documents/counseling_cases/$(caseId)).data) ||
+            isAuthorizedUidList(get(/databases/$(database)/documents/counseling_cases/$(caseId)).data.authorizedUids)
+          );
+        allow list: if isBootstrappedSuperAdmin() || (isVerifiedUser() && isAuthorizedUidList(existing().authorizedUids));
+        allow create: if isVerifiedUser() && isValidId(caseId) && isValidId(messageId)
+          && isValidCounselingMessage(incoming())
+          && incoming().caseId == caseId
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/counseling_cases/$(caseId))
+          && (
+            isChannelStaffForCase(get(/databases/$(database)/documents/counseling_cases/$(caseId)).data) ||
+            request.auth.uid in get(/databases/$(database)/documents/counseling_cases/$(caseId)).data.authorizedUids
+          );
+        allow update, delete: if false;
+      }
+    }
+
+    // 12. Parent Approvals
+    match /parent_approvals/{approvalId} {
+      allow get: if isVerifiedUser() && isValidId(approvalId) && (isStaff() || isAuthorizedUidList(existing().authorizedUids));
+      allow list: if isBootstrappedSuperAdmin() || (isVerifiedUser() && isAuthorizedUidList(existing().authorizedUids));
+      allow create: if isVerifiedUser() && isValidId(approvalId) && isValidParentApproval(incoming())
+        && incoming().createdAt == request.time && incoming().updatedAt == request.time
+        && (
+          isStaff() ||
+          (request.auth.uid in incoming().authorizedUids && incoming().status == 'PENDING') ||
+          (hasUserProfile() && getUserRole() == 'ORANG_TUA' && request.auth.uid in incoming().authorizedUids)
+        );
+      allow update: if isVerifiedUser() && isValidId(approvalId) && isValidParentApproval(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isStaff() ||
+          (
+            request.auth.uid in existing().authorizedUids
+            && incoming().diff(existing()).affectedKeys().hasOnly(['plannedLevel', 'studentProvince', 'schoolChoices', 'selectedSchools', 'intendedUniversity', 'intendedMajor', 'status', 'parentNotes', 'parentName', 'updatedAt'])
+            && (incoming().status == 'PENDING' || (hasUserProfile() && getUserRole() == 'ORANG_TUA'))
+          )
+        );
+      allow delete: if isAdmin() && isValidId(approvalId);
+    }
+
+    // 13. Workspace Sync Logs
+    match /sync_logs/{logId} {
+      allow get: if isVerifiedUser() && isValidId(logId) && (isAdmin() || isGuruBK());
+      allow list: if isBootstrappedSuperAdmin() || (isVerifiedUser() && existing().triggeredByUid == request.auth.uid);
+      allow create: if isVerifiedUser() && isValidId(logId)
+        && incoming().keys().hasAll(['id', 'targetType', 'status', 'detail', 'triggeredByUid', 'createdAt'])
+        && incoming().keys().hasOnly(['id', 'targetType', 'status', 'detail', 'triggeredByUid', 'createdAt'])
+        && incoming().triggeredByUid == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+
+    // 14. Staff Public Contacts (WhatsApp layanan tanpa PII email)
+    match /staff_contacts/{uid} {
+      allow get: if isVerifiedUser() && isValidId(uid) && existing().visibility == 'SCHOOL_PUBLIC';
+      allow list: if isVerifiedUser() && existing().visibility == 'SCHOOL_PUBLIC';
+      allow create, update: if isVerifiedUser() && isValidId(uid)
+        && isValidStaffContact(incoming())
+        && incoming().uid == uid
+        && incoming().updatedAt == request.time
+        && (isAdmin() || (request.auth.uid == uid && isStaff()));
+      allow delete: if isSuperAdmin() && isValidId(uid);
+    }
+
+    // 15. Consultation Notifications (Metadata only — preserves BK content privacy)
+    match /consultation_notifications/{notifId} {
+      allow get: if isVerifiedUser() && isValidId(notifId)
+        && (isSuperAdmin() || request.auth.uid in existing().recipientUids || existing().studentUid == request.auth.uid);
+      allow list: if isBootstrappedSuperAdmin() || (isVerifiedUser() && request.auth.uid in existing().recipientUids);
+      allow create: if isVerifiedUser() && isValidId(notifId)
+        && isValidConsultationNotification(incoming())
+        && incoming().id == notifId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (isStaff() || incoming().studentUid == request.auth.uid);
+      allow update: if isVerifiedUser() && isValidId(notifId)
+        && isValidConsultationNotification(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().studentUid == existing().studentUid
+        && incoming().caseId == existing().caseId
+        && incoming().updatedAt == request.time
+        && (
+          isSuperAdmin() ||
+          (request.auth.uid in existing().recipientUids && incoming().diff(existing()).affectedKeys().hasOnly(['acknowledgedByUids', 'updatedAt']))
+        );
+      allow delete: if isSuperAdmin() && isValidId(notifId);
+    }
+  }
+}

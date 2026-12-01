@@ -1,0 +1,480 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Profil pengguna SIPENA SMP dan peran RBAC.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "maxLength": 200 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "role": { "type": "string", "enum": ["SUPER_ADMIN", "ADMIN", "GURU_BK", "WALI_KELAS", "GURU_WALI", "SISWA", "ORANG_TUA"] },
+        "assignedClasses": { "type": "array" },
+        "linkedStudentIds": { "type": "array" },
+        "whatsappNumber": { "type": "string", "maxLength": 24 },
+        "isActive": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "displayName", "role", "assignedClasses", "linkedStudentIds", "isActive", "createdAt", "updatedAt"]
+    },
+    "Student": {
+      "title": "Student",
+      "description": "Data induk siswa kelas 7A sampai 9K.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "nisn": { "type": "string", "minLength": 4, "maxLength": 20 },
+        "name": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "grade": { "type": "number" },
+        "classSection": { "type": "string", "minLength": 2, "maxLength": 6 },
+        "academicYear": { "type": "string", "maxLength": 16 },
+        "birthDate": { "type": "string", "maxLength": 20 },
+        "gender": { "type": "string", "enum": ["L", "P"] },
+        "province": { "type": "string", "maxLength": 80 },
+        "regencyCity": { "type": "string", "maxLength": 100 },
+        "district": { "type": "string", "maxLength": 100 },
+        "schoolOrigin": { "type": "string", "maxLength": 120 },
+        "careerGoal": { "type": "string", "maxLength": 200 },
+        "whatsappNumber": { "type": "string", "maxLength": 24 },
+        "parentWhatsapp": { "type": "string", "maxLength": 24 },
+        "ownerUid": { "type": "string", "maxLength": 128 },
+        "parentUid": { "type": "string", "maxLength": 128 },
+        "authorizedUids": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "nisn", "name", "grade", "classSection", "academicYear", "birthDate", "gender", "regencyCity", "district", "schoolOrigin", "ownerUid", "authorizedUids", "createdAt", "updatedAt"]
+    },
+    "StaffContact": {
+      "title": "StaffContact",
+      "description": "Kontak layanan publik internal sekolah untuk Guru BK, Wali Kelas, Guru Wali, dan Admin (terpisah dari data PII email).",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "role": { "type": "string", "enum": ["SUPER_ADMIN", "ADMIN", "GURU_BK", "WALI_KELAS", "GURU_WALI"] },
+        "assignedClasses": { "type": "array" },
+        "whatsappNumber": { "type": "string", "maxLength": 24 },
+        "visibility": { "type": "string", "enum": ["SCHOOL_PUBLIC"] },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "role", "assignedClasses", "visibility", "updatedAt"]
+    },
+    "AcademicRapor": {
+      "title": "AcademicRapor",
+      "description": "Nilai rapor 10 mata pelajaran resmi per semester 1-5.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "studentId": { "type": "string", "maxLength": 128 },
+        "semester": { "type": "number" },
+        "academicYear": { "type": "string", "maxLength": 16 },
+        "subjects": { "type": "object" },
+        "totalScore": { "type": "number" },
+        "averageScore": { "type": "number" },
+        "leadershipPredicate": { "type": "string", "enum": ["SANGAT_BAIK", "BAIK", "CUKUP", "KURANG", "TIDAK_ADA"] },
+        "ownerUid": { "type": "string", "maxLength": 128 },
+        "authorizedUids": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "studentId", "semester", "academicYear", "subjects", "totalScore", "averageScore", "ownerUid", "authorizedUids", "createdAt", "updatedAt"]
+    },
+    "AcademicTka": {
+      "title": "AcademicTka",
+      "description": "Nilai Tes Kemampuan Akademik (Bahasa Indonesia, Matematika, dan mapel dinamis).",
+      "type": "object",
+      "properties": {
+        "studentId": { "type": "string", "maxLength": 128 },
+        "hasTkaScore": { "type": "boolean" },
+        "bahasaIndonesia": { "type": "number" },
+        "matematika": { "type": "number" },
+        "additionalSubjects": { "type": "array" },
+        "averageTka": { "type": "number" },
+        "ownerUid": { "type": "string", "maxLength": 128 },
+        "authorizedUids": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["studentId", "hasTkaScore", "bahasaIndonesia", "matematika", "additionalSubjects", "averageTka", "ownerUid", "authorizedUids", "createdAt", "updatedAt"]
+    },
+    "Achievement": {
+      "title": "Achievement",
+      "description": "Catatan prestasi akademik, nonakademik, dan kepemimpinan.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "studentId": { "type": "string", "maxLength": 128 },
+        "category": { "type": "string", "enum": ["AKADEMIK", "NONAKADEMIK", "KEPEMIMPINAN"] },
+        "title": { "type": "string", "maxLength": 160 },
+        "level": { "type": "string", "enum": ["INTERNASIONAL", "ASEAN", "NASIONAL", "PROVINSI", "KAB_KOTA", "SEKOLAH"] },
+        "rank": { "type": "string", "maxLength": 40 },
+        "certificateYear": { "type": "number" },
+        "isCuratedPuspresnas": { "type": "boolean" },
+        "score": { "type": "number" },
+        "driveFileUrl": { "type": "string", "maxLength": 400 },
+        "ownerUid": { "type": "string", "maxLength": 128 },
+        "authorizedUids": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "studentId", "category", "title", "level", "rank", "certificateYear", "isCuratedPuspresnas", "score", "ownerUid", "authorizedUids", "createdAt", "updatedAt"]
+    },
+    "RiasecQuestion": {
+      "title": "RiasecQuestion",
+      "description": "Butir instrumen tes minat karier Holland RIASEC yang dapat diedit Admin/Guru BK.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 64 },
+        "order": { "type": "number" },
+        "dimension": { "type": "string", "enum": ["R", "I", "A", "S", "E", "C"] },
+        "statement": { "type": "string", "maxLength": 300 },
+        "sourceRef": { "type": "string", "maxLength": 120 },
+        "isActive": { "type": "boolean" },
+        "visibility": { "type": "string", "enum": ["SCHOOL_PUBLIC"] },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "order", "dimension", "statement", "sourceRef", "isActive", "visibility", "updatedAt"]
+    },
+    "RiasecAttempt": {
+      "title": "RiasecAttempt",
+      "description": "Hasil pengerjaan tes minat karier Holland RIASEC siswa.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "studentId": { "type": "string", "maxLength": 128 },
+        "scores": { "type": "object" },
+        "topCode": { "type": "string", "maxLength": 6 },
+        "ipaIpsBahasa": { "type": "string", "maxLength": 40 },
+        "fourClusters": { "type": "array" },
+        "smkClusters": { "type": "array" },
+        "ownerUid": { "type": "string", "maxLength": 128 },
+        "authorizedUids": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "studentId", "scores", "topCode", "ipaIpsBahasa", "fourClusters", "smkClusters", "ownerUid", "authorizedUids", "createdAt", "updatedAt"]
+    },
+    "StudentLocation": {
+      "title": "StudentLocation",
+      "description": "Data koordinat domisili GPS/pin manual dan verifikasi KK (terisolasi PII).",
+      "type": "object",
+      "properties": {
+        "studentId": { "type": "string", "maxLength": 128 },
+        "latitude": { "type": "number" },
+        "longitude": { "type": "number" },
+        "addressText": { "type": "string", "maxLength": 300 },
+        "district": { "type": "string", "maxLength": 100 },
+        "regencyCity": { "type": "string", "maxLength": 100 },
+        "province": { "type": "string", "maxLength": 80 },
+        "kkDurationMonths": { "type": "number" },
+        "hasCompleteAddress": { "type": "boolean" },
+        "frontHousePhotoUrl": { "type": "string", "maxLength": 400 },
+        "landmarkNote": { "type": "string", "maxLength": 200 },
+        "detectedRayonCode": { "type": "string", "maxLength": 40 },
+        "ownerUid": { "type": "string", "maxLength": 128 },
+        "authorizedUids": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["studentId", "latitude", "longitude", "addressText", "district", "regencyCity", "kkDurationMonths", "hasCompleteAddress", "ownerUid", "authorizedUids", "createdAt", "updatedAt"]
+    },
+    "SocialProfile": {
+      "title": "SocialProfile",
+      "description": "Informasi Desil DTSEN, bantuan pendidikan, dan jalur afirmasi KETM/MBK (terisolasi UU PDP).",
+      "type": "object",
+      "properties": {
+        "studentId": { "type": "string", "maxLength": 128 },
+        "desilDtsen": { "type": "number" },
+        "pkhStatus": { "type": "boolean" },
+        "sembakoStatus": { "type": "boolean" },
+        "pbiJkStatus": { "type": "boolean" },
+        "kipPipStatus": { "type": "boolean" },
+        "mbkType": { "type": "string", "enum": ["NONE", "DISABILITAS", "CIBI"] },
+        "cibiIqScore": { "type": "number" },
+        "cibiAssessmentMode": { "type": "string", "enum": ["NONE", "OFFLINE_PSYCHOLOGIST", "ONLINE"] },
+        "notes": { "type": "string", "maxLength": 300 },
+        "ownerUid": { "type": "string", "maxLength": 128 },
+        "authorizedUids": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["studentId", "desilDtsen", "pkhStatus", "sembakoStatus", "pbiJkStatus", "kipPipStatus", "mbkType", "ownerUid", "authorizedUids", "createdAt", "updatedAt"]
+    },
+    "School": {
+      "title": "School",
+      "description": "Database sekolah SMA, SMK, MA negeri dan swasta termasuk Sekolah MAUNG.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "npsn": { "type": "string", "maxLength": 20 },
+        "name": { "type": "string", "maxLength": 160 },
+        "level": { "type": "string", "enum": ["SMA", "SMK", "MA", "PESANTREN"] },
+        "status": { "type": "string", "enum": ["NEGERI", "SWASTA"] },
+        "isMaung": { "type": "boolean" },
+        "province": { "type": "string", "maxLength": 80 },
+        "cabangDinas": { "type": "string", "maxLength": 40 },
+        "regencyCity": { "type": "string", "maxLength": 100 },
+        "district": { "type": "string", "maxLength": 100 },
+        "rayonCodes": { "type": "array" },
+        "latitude": { "type": "number" },
+        "longitude": { "type": "number" },
+        "majors": { "type": "array" },
+        "isVerifiedOfficial": { "type": "boolean" },
+        "visibility": { "type": "string", "enum": ["SCHOOL_PUBLIC"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "level", "status", "isMaung", "cabangDinas", "regencyCity", "rayonCodes", "latitude", "longitude", "majors", "visibility", "createdAt", "updatedAt"]
+    },
+    "AdmissionRule": {
+      "title": "AdmissionRule",
+      "description": "Preset aturan seleksi SPMB/MAUNG yang dapat diperbarui Admin.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "academicYear": { "type": "string", "maxLength": 16 },
+        "province": { "type": "string", "maxLength": 80 },
+        "trackCode": { "type": "string", "maxLength": 40 },
+        "title": { "type": "string", "maxLength": 160 },
+        "sourceDocument": { "type": "string", "maxLength": 200 },
+        "quotas": { "type": "object" },
+        "pathwayWeights": { "type": "object" },
+        "minRaporAvg": { "type": "number" },
+        "isActive": { "type": "boolean" },
+        "visibility": { "type": "string", "enum": ["SCHOOL_PUBLIC"] },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "academicYear", "province", "trackCode", "title", "sourceDocument", "quotas", "pathwayWeights", "minRaporAvg", "isActive", "visibility", "updatedAt"]
+    },
+    "SmkWeightConfig": {
+      "title": "SmkWeightConfig",
+      "description": "Tabel master bobot mata pelajaran program keahlian SMK.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 64 },
+        "indexNo": { "type": "number" },
+        "bidangKeahlian": { "type": "string", "maxLength": 120 },
+        "programKeahlian": { "type": "string", "maxLength": 140 },
+        "weights": { "type": "object" },
+        "isRombelCapped": { "type": "boolean" },
+        "isOfficialFromDeck": { "type": "boolean" },
+        "visibility": { "type": "string", "enum": ["SCHOOL_PUBLIC"] },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "indexNo", "bidangKeahlian", "programKeahlian", "weights", "isRombelCapped", "isOfficialFromDeck", "visibility", "updatedAt"]
+    },
+    "PiagamScoringConfig": {
+      "title": "PiagamScoringConfig",
+      "description": "Tabel konfigurasi skor piagam kejuaraan dan kepemimpinan yang dapat diedit Admin.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 64 },
+        "category": { "type": "string", "enum": ["AKADEMIK", "NONAKADEMIK", "KEPEMIMPINAN"] },
+        "level": { "type": "string", "maxLength": 40 },
+        "rank": { "type": "string", "maxLength": 40 },
+        "points": { "type": "number" },
+        "visibility": { "type": "string", "enum": ["SCHOOL_PUBLIC"] },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "category", "level", "rank", "points", "visibility", "updatedAt"]
+    },
+    "CounselingCase": {
+      "title": "CounselingCase",
+      "description": "Ruang konsultasi privat Guru BK & Siswa (terisolasi dari Wali Kelas & TU).",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "studentId": { "type": "string", "maxLength": 128 },
+        "studentName": { "type": "string", "maxLength": 120 },
+        "classSection": { "type": "string", "maxLength": 10 },
+        "channel": { "type": "string", "enum": ["GURU_BK", "WALI_KELAS", "GURU_WALI"] },
+        "topic": { "type": "string", "maxLength": 180 },
+        "urgency": { "type": "string", "enum": ["NORMAL", "URGENT", "DARURAT"] },
+        "status": { "type": "string", "enum": ["OPEN", "IN_PROGRESS", "RESOLVED"] },
+        "parentVisible": { "type": "boolean" },
+        "studentUid": { "type": "string", "maxLength": 128 },
+        "bkUid": { "type": "string", "maxLength": 128 },
+        "authorizedUids": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "studentId", "studentName", "classSection", "topic", "urgency", "status", "parentVisible", "studentUid", "authorizedUids", "createdAt", "updatedAt"]
+    },
+    "ConsultationNotification": {
+      "title": "ConsultationNotification",
+      "description": "Notifikasi metadata pengajuan konsultasi (dering Guru BK & pemberitahuan Wali Kelas/Guru Wali tanpa membocorkan isi curhat BK).",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "caseId": { "type": "string", "maxLength": 128 },
+        "channel": { "type": "string", "enum": ["GURU_BK", "WALI_KELAS", "GURU_WALI"] },
+        "studentId": { "type": "string", "maxLength": 128 },
+        "studentName": { "type": "string", "maxLength": 120 },
+        "classSection": { "type": "string", "maxLength": 10 },
+        "urgency": { "type": "string", "enum": ["NORMAL", "URGENT", "DARURAT"] },
+        "targetRoles": { "type": "array" },
+        "recipientUids": { "type": "array" },
+        "acknowledgedByUids": { "type": "array" },
+        "studentUid": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "caseId", "channel", "studentId", "studentName", "classSection", "urgency", "targetRoles", "recipientUids", "acknowledgedByUids", "studentUid", "createdAt", "updatedAt"]
+    },
+    "CounselingMessage": {
+      "title": "CounselingMessage",
+      "description": "Pesan percakapan dalam kasus konsultasi BK.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "caseId": { "type": "string", "maxLength": 128 },
+        "senderUid": { "type": "string", "maxLength": 128 },
+        "senderRole": { "type": "string", "maxLength": 30 },
+        "senderName": { "type": "string", "maxLength": 120 },
+        "body": { "type": "string", "maxLength": 2000 },
+        "authorizedUids": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "caseId", "senderUid", "senderRole", "senderName", "body", "authorizedUids", "createdAt"]
+    },
+    "ParentApproval": {
+      "title": "ParentApproval",
+      "description": "Persetujuan orang tua/wali terhadap rencana sekolah lanjutan dan pernyataan PT (MAUNG).",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "studentId": { "type": "string", "maxLength": 128 },
+        "parentUid": { "type": "string", "maxLength": 128 },
+        "parentName": { "type": "string", "maxLength": 120 },
+        "plannedLevel": { "type": "string", "enum": ["SMA", "SMK", "MA", "PESANTREN"] },
+        "studentProvince": { "type": "string", "maxLength": 80 },
+        "schoolChoices": { "type": "array" },
+        "selectedSchools": { "type": "array" },
+        "intendedUniversity": { "type": "string", "maxLength": 140 },
+        "intendedMajor": { "type": "string", "maxLength": 140 },
+        "status": { "type": "string", "enum": ["PENDING", "APPROVED", "REVISION_NEEDED"] },
+        "parentNotes": { "type": "string", "maxLength": 500 },
+        "authorizedUids": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "studentId", "parentUid", "parentName", "selectedSchools", "status", "authorizedUids", "createdAt", "updatedAt"]
+    },
+    "SyncLog": {
+      "title": "SyncLog",
+      "description": "Log sinkronisasi Google Sheets dan Google Drive.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "targetType": { "type": "string", "enum": ["GOOGLE_SHEETS", "GOOGLE_DRIVE", "EXCEL_IMPORT"] },
+        "status": { "type": "string", "enum": ["SUCCESS", "FAILED"] },
+        "detail": { "type": "string", "maxLength": 300 },
+        "triggeredByUid": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "targetType", "status", "detail", "triggeredByUid", "createdAt"]
+    },
+    "Recommendation": {
+      "title": "Recommendation",
+      "description": "Hasil kalkulasi rekomendasi sekolah Target, Realistis, Alternatif serta ringkasan AI.",
+      "type": "object",
+      "properties": {
+        "studentId": { "type": "string", "maxLength": 128 },
+        "academicYear": { "type": "string", "maxLength": 16 },
+        "targetChoices": { "type": "array" },
+        "realistisChoices": { "type": "array" },
+        "alternatifChoices": { "type": "array" },
+        "geminiSummary": { "type": "string", "maxLength": 4000 },
+        "ownerUid": { "type": "string", "maxLength": 128 },
+        "authorizedUids": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["studentId", "academicYear", "targetChoices", "realistisChoices", "alternatifChoices", "ownerUid", "authorizedUids", "createdAt", "updatedAt"]
+    },
+    "SpmbSettings": {
+      "title": "SpmbSettings",
+      "description": "Pengaturan tahun ajaran, acuan peraturan, dan judul jadwal SPMB/MAUNG yang dapat diinput manual oleh Admin.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "academicYear": { "type": "string", "minLength": 4, "maxLength": 32 },
+        "referenceDocument": { "type": "string", "minLength": 2, "maxLength": 240 },
+        "maungReference": { "type": "string", "maxLength": 240 },
+        "timelineTitle": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "timelineSourceLabel": { "type": "string", "maxLength": 120 },
+        "visibility": { "type": "string", "enum": ["SCHOOL_PUBLIC"] },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "academicYear", "referenceDocument", "maungReference", "timelineTitle", "timelineSourceLabel", "visibility", "updatedAt"]
+    },
+    "SpmbScheduleItem": {
+      "title": "SpmbScheduleItem",
+      "description": "Item tahapan jadwal SPMB dan Sekolah MAUNG yang dapat ditambah, diubah, atau dihapus manual oleh Admin.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "order": { "type": "number" },
+        "stage": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "dates": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "track": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "visibility": { "type": "string", "enum": ["SCHOOL_PUBLIC"] },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "order", "stage", "dates", "track", "visibility", "updatedAt"]
+    },
+    "SpmbScoreRange": {
+      "title": "SpmbScoreRange",
+      "description": "Rekap nilai terendah sampai tertinggi hasil SPMB Jawa Barat 2026 bersumber dari portal resmi jabarprov.go.id/layanan/spmb2026.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "schoolId": { "type": "string", "maxLength": 128 },
+        "schoolName": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "regencyCity": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "cabangDinas": { "type": "string", "maxLength": 40 },
+        "level": { "type": "string", "enum": ["SMA", "SMK", "MA", "PESANTREN"] },
+        "pathway": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "majorOrGroup": { "type": "string", "maxLength": 140 },
+        "academicYear": { "type": "string", "minLength": 4, "maxLength": 16 },
+        "lowestScore": { "type": "number" },
+        "highestScore": { "type": "number" },
+        "scoreUnit": { "type": "string", "enum": ["SKOR_AKHIR", "RERATA_NILAI", "JARAK_METER"] },
+        "quota": { "type": "number" },
+        "sourceUrl": { "type": "string", "maxLength": 240 },
+        "isVerifiedPortal": { "type": "boolean" },
+        "notes": { "type": "string", "maxLength": 300 },
+        "visibility": { "type": "string", "enum": ["SCHOOL_PUBLIC"] },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "schoolId", "schoolName", "regencyCity", "cabangDinas", "level", "pathway", "majorOrGroup", "academicYear", "lowestScore", "highestScore", "scoreUnit", "quota", "sourceUrl", "isVerifiedPortal", "visibility", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{uid}": { "schema": { "$ref": "#/entities/UserProfile" }, "description": "Profil pengguna dan peran RBAC" },
+    "/students/{studentId}": { "schema": { "$ref": "#/entities/Student" }, "description": "Data induk siswa 7A-9K" },
+    "/academic_rapors/{recordId}": { "schema": { "$ref": "#/entities/AcademicRapor" }, "description": "Nilai rapor semester 1-5" },
+    "/academic_tkas/{studentId}": { "schema": { "$ref": "#/entities/AcademicTka" }, "description": "Nilai TKA siswa" },
+    "/achievements/{achievementId}": { "schema": { "$ref": "#/entities/Achievement" }, "description": "Prestasi & sertifikat siswa" },
+    "/riasec_questions/{questionId}": { "schema": { "$ref": "#/entities/RiasecQuestion" }, "description": "Instrumen 42 butir Holland RIASEC" },
+    "/riasec_attempts/{attemptId}": { "schema": { "$ref": "#/entities/RiasecAttempt" }, "description": "Hasil tes RIASEC siswa" },
+    "/locations/{studentId}": { "schema": { "$ref": "#/entities/StudentLocation" }, "description": "Koordinat GPS & domisili KK" },
+    "/social_profiles/{studentId}": { "schema": { "$ref": "#/entities/SocialProfile" }, "description": "Desil DTSEN & status afirmasi" },
+    "/schools/{schoolId}": { "schema": { "$ref": "#/entities/School" }, "description": "Database SMA/SMK/MA & Sekolah MAUNG" },
+    "/admission_rules/{ruleId}": { "schema": { "$ref": "#/entities/AdmissionRule" }, "description": "Aturan seleksi SPMB/MAUNG dinamis" },
+    "/smk_weights/{programId}": { "schema": { "$ref": "#/entities/SmkWeightConfig" }, "description": "Bobot program keahlian SMK" },
+    "/piagam_scoring/{itemId}": { "schema": { "$ref": "#/entities/PiagamScoringConfig" }, "description": "Skor piagam dan kepemimpinan" },
+    "/recommendations/{studentId}": { "schema": { "$ref": "#/entities/Recommendation" }, "description": "Hasil rekomendasi sekolah siswa" },
+    "/counseling_cases/{caseId}": { "schema": { "$ref": "#/entities/CounselingCase" }, "description": "Kasus konsultasi privat Guru BK" },
+    "/counseling_cases/{caseId}/messages/{messageId}": { "schema": { "$ref": "#/entities/CounselingMessage" }, "description": "Pesan ruang konsultasi BK" },
+    "/parent_approvals/{approvalId}": { "schema": { "$ref": "#/entities/ParentApproval" }, "description": "Persetujuan orang tua/wali" },
+    "/sync_logs/{logId}": { "schema": { "$ref": "#/entities/SyncLog" }, "description": "Riwayat sinkronisasi Google Workspace" },
+    "/spmb_settings/{settingId}": { "schema": { "$ref": "#/entities/SpmbSettings" }, "description": "Pengaturan tahun ajaran & acuan SPMB" },
+    "/spmb_schedules/{scheduleId}": { "schema": { "$ref": "#/entities/SpmbScheduleItem" }, "description": "Daftar tahapan jadwal SPMB & MAUNG manual" },
+    "/spmb_score_ranges/{rangeId}": { "schema": { "$ref": "#/entities/SpmbScoreRange" }, "description": "Data nilai terendah-tertinggi hasil SPMB Jabar 2026" },
+    "/staff_contacts/{uid}": { "schema": { "$ref": "#/entities/StaffContact" }, "description": "Kontak WhatsApp layanan Guru BK, Wali Kelas, dan Guru Wali" },
+    "/consultation_notifications/{notifId}": { "schema": { "$ref": "#/entities/ConsultationNotification" }, "description": "Notifikasi dering Guru BK dan pemberitahuan Wali Kelas/Guru Wali" }
+  }
+}
