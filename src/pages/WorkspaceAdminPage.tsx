@@ -25,14 +25,25 @@ import {
   uploadFileToGoogleDrive,
 } from '../services/workspaceService';
 import { buildSheetsPayload, exportWorkbookXlsx } from '../services/exportService';
+import {
+  exportFullAppBackup,
+  parseAndValidateBackupFile,
+  restoreFullAppBackup,
+  SipenaBackupArchiveV1,
+} from '../services/migrationService';
+import { BOOTSTRAPPED_SUPER_ADMIN_EMAIL } from '../lib/firebase';
 import { ConfirmModal } from '../components/ConfirmModal';
 import {
   CheckCircle2,
+  DatabaseBackup,
+  Download,
   ExternalLink,
   FileSpreadsheet,
   FolderUp,
+  Info,
   RefreshCw,
   ShieldCheck,
+  Upload,
   Users,
 } from 'lucide-react';
 
@@ -99,7 +110,23 @@ export const WorkspaceAdminPage: React.FC<WorkspaceAdminPageProps> = ({
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
+  const [includeCounselingBackup, setIncludeCounselingBackup] = useState(false);
+  const [pendingRestore, setPendingRestore] = useState<{
+    fileName: string;
+    archive: SipenaBackupArchiveV1;
+    summary: {
+      exportedAt: string;
+      sourceProjectId: string;
+      exportedByEmail: string;
+      totalDocs: number;
+      counts: Record<string, number>;
+    };
+  } | null>(null);
+
   const isSuperAdmin = currentUser.role === 'SUPER_ADMIN';
+  const isAdminOrSuper = currentUser.role === 'SUPER_ADMIN' || currentUser.role === 'ADMIN';
+  const isBootstrappedSuperAdmin =
+    currentUser.email.toLowerCase() === BOOTSTRAPPED_SUPER_ADMIN_EMAIL.toLowerCase();
   const canManageSync = ['SUPER_ADMIN', 'ADMIN', 'GURU_BK'].includes(activeRole);
 
   const refreshDriveFiles = async () => {
@@ -323,6 +350,102 @@ export const WorkspaceAdminPage: React.FC<WorkspaceAdminPageProps> = ({
     }
   };
 
+  const handleDownloadFullBackup = async () => {
+    setLoadingAction(true);
+    setErrorMsg(null);
+    try {
+      const result = await exportFullAppBackup({
+        actorUid: currentUser.uid,
+        actorEmail: currentUser.email,
+        isBootstrappedSuperAdmin,
+        includeCounseling: includeCounselingBackup,
+      });
+
+      const blob = new Blob([result.jsonString], { type: 'application/json;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = result.fileName;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+
+      await logWorkspaceSync({
+        id: `backup_exp_${Date.now()}`,
+        targetType: 'FULL_BACKUP',
+        status: 'SUCCESS',
+        detail: `Ekspor cadangan penuh ${result.totalDocs} dokumen ke ${result.fileName}`,
+        triggeredByUid: currentUser.uid,
+      }).catch(() => undefined);
+
+      setStatusMsg(
+        `Cadangan lengkap berhasil diunduh (${result.fileName}) berisi ${result.totalDocs} data siswa, akademik, RIASEC, domisili, sekolah, dan aturan SPMB.`
+      );
+    } catch (err: any) {
+      setErrorMsg(err?.message || 'Gagal mengekspor file cadangan aplikasi.');
+    } finally {
+      setLoadingAction(false);
+    }
+  };
+
+  const handleSelectBackupFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setErrorMsg(null);
+    if (file.size > 15 * 1024 * 1024) {
+      setErrorMsg('Ukuran file cadangan maksimal 15 MB.');
+      e.target.value = '';
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const text = String(reader.result || '');
+        const parsed = parseAndValidateBackupFile(text);
+        setPendingRestore({
+          fileName: file.name,
+          archive: parsed.archive,
+          summary: parsed.summary,
+        });
+      } catch (err: any) {
+        setErrorMsg(err?.message || 'File cadangan tidak valid.');
+      }
+    };
+    reader.readAsText(file, 'utf-8');
+    e.target.value = '';
+  };
+
+  const handleConfirmRestoreBackup = async () => {
+    if (!pendingRestore) return;
+    setLoadingAction(true);
+    setErrorMsg(null);
+    try {
+      const res = await restoreFullAppBackup({
+        archive: pendingRestore.archive,
+        targetUid: currentUser.uid,
+        includeCounseling: includeCounselingBackup && Boolean(pendingRestore.archive.includeCounseling),
+      });
+
+      await logWorkspaceSync({
+        id: `backup_res_${Date.now()}`,
+        targetType: 'FULL_RESTORE',
+        status: 'SUCCESS',
+        detail: `Pulihkan ${res.restoredTotal} dokumen dari ${pendingRestore.fileName}`,
+        triggeredByUid: currentUser.uid,
+      }).catch(() => undefined);
+
+      setStatusMsg(
+        `Pemulihan selesai! ${res.restoredTotal} dokumen berhasil diterapkan ke akun/database ini tanpa harus membuat ulang.`
+      );
+      setPendingRestore(null);
+    } catch (err: any) {
+      setErrorMsg(err?.message || 'Gagal memulihkan data cadangan ke database.');
+    } finally {
+      setLoadingAction(false);
+    }
+  };
+
   return (
     <div className="space-y-6">
       <div className="rounded-xl bg-gradient-to-r from-[#5c111b] via-[#1e2952] to-[#065f46] text-amber-50 border-2 border-amber-400/70 p-5 shadow-sm flex flex-col md:flex-row md:items-center md:justify-between gap-4">
@@ -540,6 +663,88 @@ export const WorkspaceAdminPage: React.FC<WorkspaceAdminPageProps> = ({
         </div>
       )}
 
+      {isAdminOrSuper && (
+        <div className="bg-[#FFFDF7]/95 border-2 border-amber-400 rounded-xl overflow-hidden shadow-sm">
+          <div className="h-1.5 bg-gradient-to-r from-[#7c1d24] via-amber-500 to-[#065f46]" />
+          <div className="p-6 space-y-5">
+            <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+              <div className="flex items-start gap-2.5">
+                <DatabaseBackup className="w-5 h-5 text-[#7c1d24] shrink-0 mt-0.5" />
+                <div>
+                  <h2 className="text-base font-bold text-[#4a0e17]">
+                    Penerbitan, Cadangan Lengkap &amp; Pindah Akun (1 Klik)
+                  </h2>
+                  <p className="text-xs text-[#78350f] mt-0.5">
+                    Unduh seluruh data database SIPENA SMP (siswa, nilai rapor/TKA/piagam, tes RIASEC, peta domisili, desil, aturan SPMB, sekolah &amp; rentang nilai) dalam 1 file <span className="font-mono font-semibold">.json</span> agar siap diterapkan di akun Google baru tanpa input ulang.
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  disabled={loadingAction}
+                  onClick={handleDownloadFullBackup}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold text-amber-50 bg-gradient-to-r from-[#6b151b] to-[#9a3412] rounded-lg hover:brightness-110 disabled:opacity-50 shadow-xs"
+                >
+                  <Download className="w-4 h-4" />
+                  Unduh Semua Data (.json)
+                </button>
+
+                <label className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold text-white bg-gradient-to-r from-[#065f46] to-[#047857] rounded-lg hover:brightness-110 cursor-pointer shadow-xs">
+                  <Upload className="w-4 h-4" />
+                  Pulihkan dari File (.json)
+                  <input
+                    type="file"
+                    accept=".json,application/json"
+                    disabled={loadingAction}
+                    onChange={handleSelectBackupFile}
+                    className="hidden"
+                  />
+                </label>
+              </div>
+            </div>
+
+            <label className="inline-flex items-center gap-2 text-xs text-[#4a0e17] cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={includeCounselingBackup}
+                onChange={(e) => setIncludeCounselingBackup(e.target.checked)}
+                className="accent-[#6b151b]"
+              />
+              <span>Sertakan daftar kasus konseling BK / Wali (opsional — kosongkan jika ingin hanya data non-privat)</span>
+            </label>
+
+            <div className="rounded-lg bg-amber-50/90 border border-amber-300 p-4 space-y-2 text-xs text-[#4a0e17]">
+              <div className="flex items-center gap-1.5 font-bold text-[#7c1d24]">
+                <Info className="w-4 h-4 shrink-0" />
+                <span>Solusi Kendala Penerbitan (Publish) &amp; Cara Pindah ke Akun Lain</span>
+              </div>
+              <p className="text-[#78350f] leading-relaxed">
+                Akun sekolah/dinas (seperti domain <span className="font-mono font-semibold">.belajar.id</span>) sering memiliki batasan kebijakan organisasi Google Cloud sehingga gagal menerbitkan URL publik Cloud Run. Jika terjadi kendala terbit di akun ini, pindahkan ke akun <span className="font-mono font-semibold">@gmail.com</span> pribadi dengan 4 langkah berikut:
+              </p>
+              <ol className="list-decimal list-inside space-y-1 text-[#4a0e17] leading-relaxed">
+                <li>
+                  Klik tombol <strong>Unduh Semua Data (.json)</strong> di atas (simpan juga file <strong>Unduh Rekap Excel (.xlsx)</strong> sebagai arsip sekolah).
+                </li>
+                <li>
+                  Pada bilah atas Google AI Studio di akun ini, klik menu <strong>Download app</strong> (unduh ZIP proyek) atau salin proyek melalui akun <span className="font-mono">@gmail.com</span> baru Anda, lalu unggah/buka proyek tersebut di akun baru.
+                </li>
+                <li>
+                  Di akun baru, setujui pembuatan <strong>Firebase (Database &amp; Login)</strong> saat diminta agar database baru otomatis aktif, lalu tekan <strong>Publish / Deploy</strong>.
+                </li>
+                <li>
+                  Buka menu <strong>Drive, Sheets &amp; RBAC</strong> di akun baru, klik <strong>Pulihkan dari File (.json)</strong>, dan pilih file cadangan tadi — seluruh siswa, nilai, domisili, dan pengaturan SPMB langsung terisi utuh.
+                </li>
+              </ol>
+              <p className="text-[11px] text-[#78350f] pt-1">
+                Tip login akun baru: Anda tetap dapat login dengan email <span className="font-mono">{BOOTSTRAPPED_SUPER_ADMIN_EMAIL}</span> lalu menaikkan peran email Gmail baru menjadi <span className="font-mono font-semibold">SUPER_ADMIN</span> pada tabel RBAC di bawah, atau meminta AI di akun baru mengganti email Super Admin awal ke email Gmail baru Anda.
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
+
       {isSuperAdmin && (
         <div className="bg-[#FFFDF7]/95 border-2 border-amber-300 rounded-xl p-6 space-y-4 shadow-xs">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
@@ -743,6 +948,26 @@ export const WorkspaceAdminPage: React.FC<WorkspaceAdminPageProps> = ({
           setConfirmDriveOpen(false);
           setPendingUploadFile(null);
         }}
+      />
+
+      <ConfirmModal
+        open={Boolean(pendingRestore)}
+        title="Konfirmasi Pemulihan Data Cadangan (.json)"
+        description={`Sistem akan menerapkan ${pendingRestore?.summary.totalDocs || 0} dokumen dari file "${pendingRestore?.fileName || ''}" ke database aktif pada akun ini.`}
+        details={
+          pendingRestore
+            ? [
+                `Asal proyek: ${pendingRestore.summary.sourceProjectId} (${pendingRestore.summary.exportedByEmail})`,
+                `Tanggal ekspor: ${pendingRestore.summary.exportedAt.slice(0, 19).replace('T', ' ')}`,
+                `Data siswa & profil: ${pendingRestore.summary.counts.students || 0} siswa, ${pendingRestore.summary.counts.academic_rapors || 0} rapor, ${pendingRestore.summary.counts.riasec_attempts || 0} RIASEC`,
+                `Katalog & aturan: ${pendingRestore.summary.counts.schools || 0} sekolah, ${pendingRestore.summary.counts.spmb_score_ranges || 0} rentang nilai SPMB 2026`,
+              ]
+            : []
+        }
+        confirmLabel="Pulihkan Semua Data"
+        loading={loadingAction}
+        onConfirm={handleConfirmRestoreBackup}
+        onCancel={() => setPendingRestore(null)}
       />
     </div>
   );

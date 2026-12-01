@@ -364,7 +364,7 @@ export interface ParentApproval {
 
 export interface SyncLog {
   id: string;
-  targetType: 'GOOGLE_SHEETS' | 'GOOGLE_DRIVE' | 'EXCEL_IMPORT';
+  targetType: 'GOOGLE_SHEETS' | 'GOOGLE_DRIVE' | 'EXCEL_IMPORT' | 'FULL_BACKUP' | 'FULL_RESTORE';
   status: 'SUCCESS' | 'FAILED';
   detail: string;
   triggeredByUid: string;

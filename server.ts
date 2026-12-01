@@ -15,15 +15,26 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const firebaseConfigPath = path.resolve(__dirname, 'firebase-applet-config.json');
-const firebaseConfig = fs.existsSync(firebaseConfigPath)
-  ? JSON.parse(fs.readFileSync(firebaseConfigPath, 'utf-8'))
-  : { projectId: process.env.GOOGLE_CLOUD_PROJECT || '' };
+let firebaseConfig: { projectId?: string } = {
+  projectId: process.env.GOOGLE_CLOUD_PROJECT || '',
+};
+try {
+  if (fs.existsSync(firebaseConfigPath)) {
+    firebaseConfig = JSON.parse(fs.readFileSync(firebaseConfigPath, 'utf-8'));
+  }
+} catch (cfgErr) {
+  console.warn('Warning reading firebase-applet-config.json:', cfgErr);
+}
 
-const adminApp = getApps().length
-  ? getApp()
-  : initializeApp(firebaseConfig.projectId ? { projectId: firebaseConfig.projectId } : undefined);
-
-const adminAuth = getAuth(adminApp);
+let adminAuth: ReturnType<typeof getAuth> | null = null;
+try {
+  const adminApp = getApps().length
+    ? getApp()
+    : initializeApp(firebaseConfig.projectId ? { projectId: firebaseConfig.projectId } : undefined);
+  adminAuth = getAuth(adminApp);
+} catch (adminErr) {
+  console.warn('Firebase Admin SDK initialization deferred:', adminErr);
+}
 
 function getAiClient(): GoogleGenAI {
   return new GoogleGenAI({
@@ -41,6 +52,10 @@ interface AuthenticatedRequest extends Request {
 }
 
 async function verifyFirebaseAuth(req: AuthenticatedRequest, res: Response, next: NextFunction) {
+  if (!adminAuth) {
+    res.status(503).json({ error: 'Konfigurasi Firebase Auth server belum siap.' });
+    return;
+  }
   const authHeader = req.headers.authorization;
   if (!authHeader || !authHeader.startsWith('Bearer ')) {
     res.status(401).json({ error: 'Autentikasi diperlukan. Silakan masuk terlebih dahulu.' });
@@ -74,12 +89,29 @@ function getWorkspaceBearer(req: Request): string | null {
 }
 
 const app = express();
+app.set('trust proxy', 1);
 app.use(express.json({ limit: '10mb' }));
 
-app.get('/api/health', (_req: Request, res: Response) => {
-  res.json({
+const distPath = path.resolve(__dirname, 'dist');
+const distIndexPath = path.resolve(distPath, 'index.html');
+
+function shouldUseProductionStatic(): boolean {
+  if (process.env.NODE_ENV === 'production' || Boolean(process.env.K_SERVICE)) {
+    return true;
+  }
+  const isDevRunner =
+    process.env.npm_lifecycle_event === 'dev' ||
+    process.env.NODE_ENV === 'development' ||
+    process.execArgv.some((arg) => arg.includes('tsx'));
+  return !isDevRunner && fs.existsSync(distIndexPath);
+}
+
+app.get(['/api/health', '/healthz', '/_ah/health'], (_req: Request, res: Response) => {
+  res.status(200).json({
     ok: true,
     service: 'SIPENA SMP',
+    mode: shouldUseProductionStatic() ? 'production-dist' : 'vite-dev',
+    distReady: fs.existsSync(distIndexPath),
     timestamp: new Date().toISOString(),
   });
 });
@@ -400,8 +432,9 @@ app.get('/api/workspace/drive-files', verifyFirebaseAuth, async (req: Authentica
 
 async function startServer() {
   const PORT = Number(process.env.PORT) || 3000;
+  const prodStatic = shouldUseProductionStatic();
 
-  if (process.env.NODE_ENV !== 'production') {
+  if (!prodStatic) {
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
       server: { middlewareMode: true },
@@ -409,15 +442,20 @@ async function startServer() {
     });
     app.use(vite.middlewares);
   } else {
-    const distPath = path.resolve(__dirname, 'dist');
-    app.use(express.static(distPath));
+    app.use(express.static(distPath, { maxAge: '1h' }));
     app.get('*', (_req, res) => {
-      res.sendFile(path.resolve(distPath, 'index.html'));
+      if (fs.existsSync(distIndexPath)) {
+        res.sendFile(distIndexPath);
+      } else {
+        res.status(503).send('SIPENA SMP build artifact (dist/index.html) belum tersedia.');
+      }
     });
   }
 
   app.listen(PORT, '0.0.0.0', () => {
-    console.log(`SIPENA SMP server running on http://0.0.0.0:${PORT}`);
+    console.log(
+      `SIPENA SMP server running on http://0.0.0.0:${PORT} (${prodStatic ? 'production-static' : 'vite-dev'})`
+    );
   });
 }
 
